@@ -46,14 +46,48 @@ jubensha/
 └── .gitignore
 ```
 
+### 模块职责
+
+| 目录 / 文件 | 主要职责 | 关键类 |
+|---|---|---|
+| `src/main/java/com/jubensha/model` | 实体与展示辅助方法（余位、状态文案、日期格式化），不依赖任何框架 | `User`、`Script`、`GameSession`、`Booking`、`Review` |
+| `src/main/java/com/jubensha/dao` | 数据访问：SQL、结果集映射、事务与行锁边界；不含业务分支 | `UserDao`、`ScriptDao`、`SessionDao`、`BookingDao`、`ReviewDao`、`StatsDao` |
+| `src/main/java/com/jubensha/servlet` | 控制器：参数校验、流程编排、组装 request 属性、转发或重定向 | `HomeServlet`、`ScriptListServlet`、`ScriptDetailServlet`、`SessionListServlet`、`BookingServlet`、`MyBookingServlet`、`MyBookingActionServlet`、`ReviewServlet`、`LoginServlet`、`RegisterServlet`、`LogoutServlet` 及 5 个后台 Servlet |
+| `src/main/java/com/jubensha/filter` | 横切关注点：统一编码、登录校验、管理员鉴权 | `EncodingFilter`、`AuthFilter`、`AdminFilter` |
+| `src/main/java/com/jubensha/util` | 通用能力：连接管理、口令摘要、预约码、参数与跳转工具 | `DBUtil`、`Passwords`、`WebUtil` |
+| `src/main/webapp/WEB-INF/views` | JSP 视图（JSTL + EL），置于 `WEB-INF` 下不可被直接访问 | `home.jsp`、`scripts.jsp`、`session_detail` 类页面、`admin/*.jsp` |
+| `src/main/webapp/assets/css/style.css` | 全站样式（深紫 + 金色主题，卡片 / 表格 / 表单组件） | — |
+| `sql/schema.sql` | 建库建表、外键与索引、种子数据 | — |
+| `build.ps1` | 编译（`javac --release 8`）、拷贝资源与依赖、打可部署 WAR | — |
+| `lib/` | 自包含依赖：Servlet API、JSTL、MySQL 驱动 | — |
+| `reports/` | 实验一～实验八报告 | — |
+
 ## 构建
 
-前置条件：本机有 **JDK 8+**（`java` / `javac` 可用）。
+前置条件：本机安装 **JDK 8+**，且 `java` / `javac` 在 PATH 中（验证：`java -version`）。
+
+在仓库根目录（`jubensha/`）执行：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1
-# 输出: dist\jubensha.war (2.8 MB)
+# 1) 允许本次会话执行脚本
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+# 2) 执行构建脚本
+.\build.ps1
+
+# 3) 产物
+#    dist\jubensha.war
 ```
+
+若 PowerShell 提示无法加载脚本，改用完整写法：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+```
+
+构建脚本会依次完成：清理 `build\` → 编译 33 个 Java 源文件（`--release 8 -encoding UTF-8`，
+仅以 `lib\javax.servlet-api-4.0.1.jar` 为 classpath）→ 复制 JSP 与静态资源 → 复制依赖 jar 到
+`WEB-INF\lib` → 用 `jar` 打包为 `dist\jubensha.war`。无需 Maven / Gradle / 联网下载。
 
 ## 部署（3 步）
 
@@ -88,16 +122,24 @@ jdbc.password=jubensha123
 ### 第 3 步：部署到 Tomcat 9
 
 ```bash
-# 构建
-powershell -File .\build.ps1
+# 1) 构建（仓库根目录执行）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 
-# 复制 WAR 到 Tomcat webapps
+# 2) 复制 WAR 到 Tomcat 的 webapps 目录（路径按自己的安装位置修改）
 copy dist\jubensha.war "C:\apache-tomcat-9.0.89\webapps\"
 
-# 启动 Tomcat
-# 访问
-http://localhost:8080/jubensha/
+# 3) 启动 Tomcat（Windows）
+C:\apache-tomcat-9.0.89\bin\startup.bat
+
+#    或 Linux
+#    /opt/tomcat9/bin/startup.sh
+
+# 4) 浏览器访问
+#    http://localhost:8080/jubensha/
 ```
+
+Tomcat 会自动解压并部署；日志中出现 `Deployment of web application archive ... jubensha.war has finished`
+即为成功。停止服务用 `shutdown.bat`（Linux 为 `shutdown.sh`）。
 
 用管理员账号 `admin / admin123` 登录后可以进入后台管理。
 

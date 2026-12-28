@@ -18,7 +18,7 @@ CREATE TABLE users (
   username    VARCHAR(50)  NOT NULL UNIQUE,
   password    VARCHAR(64)  NOT NULL COMMENT 'SHA-256',
   real_name   VARCHAR(50),
-  phone       VARCHAR(20),
+  phone       VARCHAR(11)  COMMENT '11 位手机号，与需求 F-10 校验规则一致',
   role        VARCHAR(10)  NOT NULL DEFAULT 'USER' COMMENT 'USER/ADMIN',
   created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户';
@@ -64,7 +64,7 @@ CREATE TABLE bookings (
   player_count  INT          NOT NULL,
   amount        DECIMAL(10,2) NOT NULL,
   contact_name  VARCHAR(50),
-  contact_phone VARCHAR(20),
+  contact_phone VARCHAR(11) COMMENT '11 位手机号，应用层以 ^1[3-9]\\d{9}$ 校验',
   status        VARCHAR(12)  NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING/CONFIRMED/FINISHED/CANCELED',
   remark        VARCHAR(200),
   created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -105,6 +105,9 @@ INSERT INTO scripts (title, author, category, difficulty, min_players, max_playe
 ('雪落无声', '孤舟', '恐怖惊悚', '硬核', 5, 7, 280, 168.00, '#37424e', '雪原哨站的无线电，每晚都会收到同一个求救信号。', '极寒雪原上的第七哨站，八年前全员失踪。新一批调查员抵达后，无线电在午夜准时响起，坐标指向哨站地下的冰层。惊悚+硬核双属性，含大量细节线索。', 1),
 ('机械之心', '霍尔', '机制阵营', '新手', 6, 8, 320, 158.00, '#4c3f6e', '当仿生人开始梦见机械之心，谁才是真正的造物主？', '科幻背景欢乐机制本。玩家扮演六个觉醒的仿生人，需要通过"情感测试"骗取人类身份。机制轻松、笑点多，适合新手与朋友局。', 1);
 
+-- 场次种子数据
+-- 第 1 列恒为 script_id（取值 1~8，对应上方 8 个剧本的自增主键），与 fk_sess_script 外键一致；
+-- 前 8 条为今日/明后日可约场次，后 4 条为过去 1~3 天的已结束场次（供评价演示使用）。
 INSERT INTO game_sessions (script_id, room, dm_name, start_time, end_time, capacity, booked, price, status) VALUES
 (1, 'A 雾隐厅', '阿岚', TIMESTAMP(CURDATE(), '19:00:00'), DATE_ADD(TIMESTAMP(CURDATE(), '19:00:00'), INTERVAL 300 MINUTE), 6, 2, 168.00, 'OPEN'),
 (2, 'B 长夜厅', '小满', TIMESTAMP(CURDATE(), '19:30:00'), DATE_ADD(TIMESTAMP(CURDATE(), '19:30:00'), INTERVAL 240 MINUTE), 7, 2, 138.00, 'OPEN'),
