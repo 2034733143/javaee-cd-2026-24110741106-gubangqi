@@ -116,3 +116,24 @@ http://localhost:8080/jubensha/
 - 密码 SHA-256 摘要存储（`Passwords.sha256`）
 - 自包含构建：`build.ps1` 无需外部 Tomcat 或 Maven/Gradle
 - 纯 JavaEE8：全部 `javax.servlet.*`，零 `jakarta.*` 污染
+
+## 项目文档
+
+| 文档 | 说明 |
+|---|---|
+| [需求文档](docs/需求文档.md) | 角色、功能需求（F-01～F-26）、非功能需求、业务流程与 12 条验收用例 |
+| [架构与数据库设计](docs/架构与数据库设计.md) | MVC 分层与组件职责、Servlet/DAO 清单、ER 关系、5 张表结构、并发占座与状态机实现 |
+| [AI_LOG](AI_LOG.md) | AI 协作开发记录：关键 Prompt、人工修正、12 条真实踩坑与解决、结论 |
+| [reports](reports/) | 实验一～实验八 课程实验报告（docx） |
+
+## 数据库设计摘要
+
+| 表 | 说明 | 关键约束 |
+|---|---|---|
+| `users` | 用户 | `username` 唯一；`role` = USER / ADMIN |
+| `scripts` | 剧本 | `status` = 1 上架 / 0 下架 |
+| `game_sessions` | 场次 | `capacity` 总座位、`booked` 已订座位；`idx_start` 支撑按日期查询 |
+| `bookings` | 预约 | `code` 唯一；`status` = PENDING / CONFIRMED / FINISHED / CANCELED |
+| `reviews` | 评价 | `booking_id` 唯一（一单一评）；`visible` 控制展示 |
+
+并发下单在事务内对场次行 `SELECT ... FOR UPDATE`，校验余位后再累加 `booked`，保证不超卖。

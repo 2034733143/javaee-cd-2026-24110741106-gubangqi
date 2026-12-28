@@ -1,0 +1,105 @@
+# AI_LOG —— AI 协作开发记录
+
+- 课程：JAVA EE 课程设计　学号：24110741106　姓名：谷邦奇
+- 使用工具：TRAE（AI 编程助手，负责需求澄清、代码生成、构建部署与排错）
+- 记录原则：只记录真实发生的交互与修改，包括 AI 出错后被人工纠正的部分
+
+---
+
+## 1. 协作方式
+
+整个项目按「AI 生成 + 人工校验」的方式推进，分工如下：
+
+| 环节 | AI 承担 | 本人承担 |
+| --- | --- | --- |
+| 需求梳理 | 拆解剧本 / 场次 / 预约 / 评价四模块与角色权限 | 确认业务规则（如余位、状态机、评价唯一性） |
+| 技术选型 | 给出 Servlet+JSP+JDBC 与 Spring Boot 两种方案对比 | 选定经典 Java EE 方案（课程要求） |
+| 编码 | 生成实体、DAO、Servlet、JSP、CSS | 通读代码、纠正逻辑、补充校验 |
+| 数据库 | 设计 5 张表与种子数据 | 校对字段与业务是否匹配 |
+| 部署 | 打 WAR、装 Tomcat/MySQL、写 systemd 服务 | 在虚拟机上验收功能 |
+| 排错 | 依据日志定位原因并给修复方案 | 判断方案是否合理后执行 |
+
+## 2. 关键对话与产出
+
+### 2.1 需求澄清
+**Prompt（摘要）**：做一个 Java EE 系统，主题是剧本杀预约与场次管理，功能包括剧本、场次、预约、评价，部署在桌面虚拟机上。
+
+**AI 产出**：模块划分、角色划分（游客 / 玩家 / 店长）、MVC 分层目录结构、5 张表初稿。
+
+**人工调整**：
+- 明确「一个场次可容纳多人，但同一用户可重复下单」，因此 `bookings` 记录 `player_count` 而非「一个座位一条记录」；
+- 要求余位必须在并发下正确，AI 据此改为 `SELECT ... FOR UPDATE` 方案。
+
+### 2.2 数据模型
+**Prompt（摘要）**：给 MySQL 8 建表脚本，utf8mb4，包含用户、剧本、场次、预约、评价，带外键与演示数据。
+
+**AI 产出**：`sql/schema.sql`（5 表 + 索引 + 外键 + 3 用户 / 8 剧本 / 12 场次 / 7 预约 / 4 评价）。
+
+**人工校验**：发现场次种子数据的首列误写成场次序号而不是 `script_id`，导入触发外键错误 1452，
+要求 AI 修正为 1/2/5/3 后导入成功。
+
+### 2.3 后端代码
+**Prompt（摘要）**：按 model / dao / servlet / filter / util 分层实现，不要用框架，纯 JDBC。
+
+**AI 产出**：19 个类（5 实体、6 DAO、15 个 Servlet、3 Filter、3 工具类），关键点：
+- `BookingDao.create` 用事务 + 行锁防超卖；
+- `BookingDao.changeStatus` 集中处理状态机与座位回退；
+- `AuthFilter` / `AdminFilter` 做路径级鉴权。
+
+**人工修正**：
+- 编译期 `catch` 块里再次调用 DAO 抛出受检 `SQLException`，加内层 try/catch；
+- `URLEncoder.encode(String, Charset)` 是 Java 10+ API，在 `--release 8` 下不可用，改回 `"UTF-8"` 字符串重载；
+- 核对所有 POST 后是否走重定向（PRG），避免刷新重复下单。
+
+### 2.4 前端页面
+**Prompt（摘要）**：JSP + JSTL，深紫 + 金色主题，卡片式；页面要有 flash 提示、导航高亮。
+
+**AI 产出**：19 个 JSP + 一份 `style.css`（约 15KB），含首页、剧本库、详情、场次、预约、我的预约、评价、后台 5 页、错误页。
+
+**人工修正**：`scripts.jsp`、`sessions.jsp`、`admin/bookings.jsp` 使用了 `fn:length` 但漏声明
+JSTL functions 标签库，访问报 500，补 `<%@ taglib prefix="fn" ... %>` 后恢复。
+
+### 2.5 构建与部署
+**Prompt（摘要）**：本机没有 Maven，怎么打成 WAR 部署到 Tomcat 9；虚拟机是 Ubuntu，没有 SSH。
+
+**AI 产出**：
+- `build.ps1`：`javac --release 8 -encoding UTF-8` → 复制资源与依赖 → `jar --create --file dist/jubensha.war`；
+- 虚拟机侧用 VMware Tools（`vmrun runProgramInGuest`）免交互执行安装脚本；
+- 编写 `tomcat9.service`，`systemctl enable` 实现开机自启。
+
+**实际部署环境**：Ubuntu 26.04 + OpenJDK 17 + MySQL 8.4.11 + Tomcat 9.0.123，应用以 `/jubensha` 上下文运行。
+
+## 3. 踩坑与解决（真实排错记录）
+
+| # | 现象 | 根因 | 解决 |
+| --- | --- | --- | --- |
+| 1 | MySQL 在中文路径下启动失败，报 `Failed to open required defaults file: C:\Users\` | 路径含中文，初始化时被截断 | 数据目录改到纯英文路径 `C:\Users\Public\jubensha-mysql` |
+| 2 | `ERROR 2005 Unknown MySQL server host '127'` | 参数被拆断 | 改用 `--host=127.0.0.1 --port=3307` 长参数写法 |
+| 3 | `ERROR 1130 Host '127.0.0.1' is not allowed` | `my.ini` 中启用 `skip-name-resolve` | 去掉该项后重启实例 |
+| 4 | `ERROR 1452` 外键失败 | 种子数据场次首列写错（写成本身 id） | 改为正确的 `script_id` |
+| 5 | 编译报错：`URLDecoder.decode(String, Charset)` 找不到 | 该重载是 Java 10+ API，项目按 Java 8 编译 | 改用 `decode(String, "UTF-8")` |
+| 6 | `/admin/bookings` 500 | JSP 用了 `fn:length` 未引入 functions 标签库 | 补 taglib 声明 |
+| 7 | Tomcat 启停报 `CATALINA_HOME environment variable is not defined correctly` | 中文路径 + 未显式设置变量 | 复制到英文路径并显式设置 `CATALINA_HOME/BASE` |
+| 8 | `JAVA_OPTS` 里的 `&` 被 cmd 截断 | JDBC URL 含 `&` 未转义 | 改为外部配置文件 + `-Djubensha.config` |
+| 9 | Tomcat 启动日志 `Unable to create directory for deployment` | 压缩包解压后 `conf/Catalina` 目录缺执行位 | `chmod -R u+rwX /opt/tomcat9` |
+| 10 | 隔天演示时场次列表为空 | 种子场次以导入当天为基准生成，日期过期 | 重新执行 `schema.sql` 刷新演示数据 |
+| 11 | `git push` 报 `Recv failure: Connection was reset` | 本机到 github.com 的 443 被重置 | 改用 GitHub REST API（Git Data）构造提交上传 |
+| 12 | 课程网站自签名证书导致浏览器拦截 | 证书非权威 CA 签发 | 先由本人手动放行，后续改用站点 API 完成表单提交 |
+
+## 4. AI 未能独立完成、必须人工介入的部分
+
+1. **业务规则确认**：如「余位为 0 时场次状态是否自动变 FULL」「取消后是否恢复 OPEN」，
+   AI 只能给建议，最终按门店实际做法确定。
+2. **凭据与安全**：虚拟机账号密码、GitHub 令牌由本人提供，AI 不参与生成与保管；
+   公开仓库中出现过的演示口令已提示更换。
+3. **验收判断**：功能是否「真的对」需要人工在浏览器实际点一遍，
+   AI 的自动化测试只能覆盖 HTTP 状态码与关键文案。
+
+## 5. 结论
+
+- AI 显著压缩了**样板代码**（实体、DAO、JSP、CSS、构建脚本）的编写时间，
+  这部分约占项目代码量的 80%，且结构化程度高、易于校验。
+- 真正耗时的环节集中在**环境与部署**（MySQL 路径、Tomcat 权限、证书、网络），
+  这部分 AI 只能加速排错，不能替代实际操作。
+- 经验：让 AI 输出「可验证的产物」（SQL 脚本、编译命令、日志）比自己复述需求更有效；
+  每次 AI 改完代码都应该重新构建 + 跑一遍主流程，否则容易漏掉 JSP 标签库这类运行期错误。
