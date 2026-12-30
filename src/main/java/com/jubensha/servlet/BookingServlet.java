@@ -21,6 +21,10 @@ import java.math.BigDecimal;
 @WebServlet("/booking")
 public class BookingServlet extends HttpServlet {
 
+    private static final int MIN_PLAYERS = 1;
+    private static final int MAX_PLAYERS = 10;
+    private static final String PHONE_PATTERN = "1[3-9]\\d{9}";
+
     private final SessionDao sessionDao = new SessionDao();
     private final ScriptDao scriptDao = new ScriptDao();
     private final BookingDao bookingDao = new BookingDao();
@@ -35,13 +39,8 @@ public class BookingServlet extends HttpServlet {
                 resp.sendError(HttpServletResponse.SC_NOT_FOUND, "场次不存在");
                 return;
             }
-            Script script = scriptDao.findById(session.getScriptId());
             User user = WebUtil.currentUser(req);
-            req.setAttribute("gameSession", session);
-            req.setAttribute("script", script);
-            req.setAttribute("defaultName", user.getDisplayName());
-            req.setAttribute("defaultPhone", user.getPhone());
-            WebUtil.forward(req, resp, "booking_form");
+            renderForm(req, resp, session, user.getDisplayName(), user.getPhone(), 1, "");
         } catch (Exception e) {
             throw new ServletException(e);
         }
@@ -56,49 +55,81 @@ public class BookingServlet extends HttpServlet {
         String contactName = WebUtil.param(req, "contactName");
         String contactPhone = WebUtil.param(req, "contactPhone");
         String remark = WebUtil.param(req, "remark");
+
         try {
             GameSession session = sessionDao.findById(sessionId);
             if (session == null) {
                 resp.sendError(HttpServletResponse.SC_NOT_FOUND, "场次不存在");
                 return;
             }
-            if (playerCount < 1 || playerCount > 10) {
-                throw new IllegalArgumentException("预约人数需在 1-10 人之间");
-            }
-            if (contactName == null || contactName.isEmpty()) {
-                throw new IllegalArgumentException("请填写联系人姓名");
-            }
-            if (contactPhone == null || !contactPhone.matches("1[3-9]\\d{9}")) {
-                throw new IllegalArgumentException("请填写正确的 11 位手机号");
-            }
-            Booking booking = new Booking();
-            booking.setSessionId(sessionId);
-            booking.setUserId(user.getId());
-            booking.setPlayerCount(playerCount);
-            booking.setContactName(contactName);
-            booking.setContactPhone(contactPhone);
-            booking.setRemark(remark == null ? "" : remark);
-            booking.setAmount(BigDecimal.ZERO);
-
+            validate(playerCount, contactName, contactPhone);
+            Booking booking = buildBooking(user, sessionId, playerCount, contactName, contactPhone, remark);
             bookingDao.create(booking);
             WebUtil.flash(req, "success", "预约提交成功，编号 " + booking.getCode() + "，请在“我的预约”中查看");
             resp.sendRedirect(req.getContextPath() + "/my/bookings");
         } catch (Exception e) {
             req.setAttribute("error", e.getMessage());
-            try {
-                GameSession session = sessionDao.findById(sessionId);
-                req.setAttribute("gameSession", session);
-                if (session != null) {
-                    req.setAttribute("script", scriptDao.findById(session.getScriptId()));
-                }
-            } catch (Exception ignored) {
-                // 回显失败时仅展示错误信息
-            }
             req.setAttribute("defaultName", contactName);
             req.setAttribute("defaultPhone", contactPhone);
             req.setAttribute("playerCount", playerCount);
             req.setAttribute("remark", remark);
+            try {
+                GameSession session = sessionDao.findById(sessionId);
+                if (session == null) {
+                    WebUtil.forward(req, resp, "booking_form");
+                    return;
+                }
+                renderFormData(req, session);
+            } catch (Exception ignored) {
+                // 回显失败时仅展示错误信息
+            }
             WebUtil.forward(req, resp, "booking_form");
         }
+    }
+
+    /** 表单校验：人数、联系人、手机号。 */
+    private void validate(int playerCount, String contactName, String contactPhone) {
+        if (playerCount < MIN_PLAYERS || playerCount > MAX_PLAYERS) {
+            throw new IllegalArgumentException("预约人数需在 " + MIN_PLAYERS + "-" + MAX_PLAYERS + " 人之间");
+        }
+        if (contactName == null || contactName.trim().isEmpty()) {
+            throw new IllegalArgumentException("请填写联系人姓名");
+        }
+        if (contactPhone == null || !contactPhone.matches(PHONE_PATTERN)) {
+            throw new IllegalArgumentException("请填写正确的 11 位手机号");
+        }
+    }
+
+    /** 组装预约对象，金额由 DAO 按场次单价计算。 */
+    private Booking buildBooking(User user, int sessionId, int playerCount,
+                                 String contactName, String contactPhone, String remark) {
+        Booking booking = new Booking();
+        booking.setSessionId(sessionId);
+        booking.setUserId(user.getId());
+        booking.setPlayerCount(playerCount);
+        booking.setContactName(contactName.trim());
+        booking.setContactPhone(contactPhone);
+        booking.setRemark(remark == null ? "" : remark);
+        booking.setAmount(BigDecimal.ZERO);
+        return booking;
+    }
+
+    /** 渲染预约表单（含剧本信息与默认值）。 */
+    private void renderForm(HttpServletRequest req, HttpServletResponse resp, GameSession session,
+                            String defaultName, String defaultPhone, int playerCount, String remark)
+            throws Exception {
+        renderFormData(req, session);
+        req.setAttribute("defaultName", defaultName);
+        req.setAttribute("defaultPhone", defaultPhone);
+        req.setAttribute("playerCount", playerCount);
+        req.setAttribute("remark", remark);
+        WebUtil.forward(req, resp, "booking_form");
+    }
+
+    /** 只装载场次与关联剧本，供正常渲染与错误回显复用。 */
+    private void renderFormData(HttpServletRequest req, GameSession session) throws Exception {
+        req.setAttribute("gameSession", session);
+        Script script = scriptDao.findById(session.getScriptId());
+        req.setAttribute("script", script);
     }
 }

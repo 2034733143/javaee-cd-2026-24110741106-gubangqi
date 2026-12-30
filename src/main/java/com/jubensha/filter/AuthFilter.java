@@ -13,10 +13,14 @@ import javax.servlet.annotation.WebFilter;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /** 需要登录才能访问的路径。 */
 @WebFilter(urlPatterns = {"/my/*", "/booking", "/review"})
 public class AuthFilter implements Filter {
+
+    private static final Logger LOG = Logger.getLogger(AuthFilter.class.getName());
 
     @Override
     public void init(FilterConfig filterConfig) {
@@ -29,6 +33,9 @@ public class AuthFilter implements Filter {
         HttpServletResponse resp = (HttpServletResponse) response;
         User user = WebUtil.currentUser(req);
         if (user == null) {
+            LOG.log(Level.INFO, "登录拦截: {0} {1}{2}", new Object[]{
+                    req.getMethod(), req.getRequestURI(),
+                    req.getQueryString() == null ? "" : "?" + req.getQueryString()});
             WebUtil.flash(req, "warning", "请先登录后再进行预约操作");
             resp.sendRedirect(req.getContextPath() + "/login?redirect=" + WebUtil.loginRedirect(req));
             return;
