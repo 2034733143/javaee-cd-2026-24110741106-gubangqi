@@ -48,19 +48,33 @@ jubensha/
 
 ### 模块职责
 
-| 目录 / 文件 | 主要职责 | 关键类 |
-|---|---|---|
-| `src/main/java/com/jubensha/model` | 实体与展示辅助方法（余位、状态文案、日期格式化），不依赖任何框架 | `User`、`Script`、`GameSession`、`Booking`、`Review` |
-| `src/main/java/com/jubensha/dao` | 数据访问：SQL、结果集映射、事务与行锁边界；不含业务分支 | `UserDao`、`ScriptDao`、`SessionDao`、`BookingDao`、`ReviewDao`、`StatsDao` |
-| `src/main/java/com/jubensha/servlet` | 控制器：参数校验、流程编排、组装 request 属性、转发或重定向 | `HomeServlet`、`ScriptListServlet`、`ScriptDetailServlet`、`SessionListServlet`、`BookingServlet`、`MyBookingServlet`、`MyBookingActionServlet`、`ReviewServlet`、`LoginServlet`、`RegisterServlet`、`LogoutServlet` 及 5 个后台 Servlet |
-| `src/main/java/com/jubensha/filter` | 横切关注点：统一编码、登录校验、管理员鉴权 | `EncodingFilter`、`AuthFilter`、`AdminFilter` |
-| `src/main/java/com/jubensha/util` | 通用能力：连接管理、口令摘要、预约码、参数与跳转工具 | `DBUtil`、`Passwords`、`WebUtil` |
-| `src/main/webapp/WEB-INF/views` | JSP 视图（JSTL + EL），置于 `WEB-INF` 下不可被直接访问 | `home.jsp`、`scripts.jsp`、`session_detail` 类页面、`admin/*.jsp` |
-| `src/main/webapp/assets/css/style.css` | 全站样式（深紫 + 金色主题，卡片 / 表格 / 表单组件） | — |
-| `sql/schema.sql` | 建库建表、外键与索引、种子数据 | — |
-| `build.ps1` | 编译（`javac --release 8`）、拷贝资源与依赖、打可部署 WAR | — |
-| `lib/` | 自包含依赖：Servlet API、JSTL、MySQL 驱动 | — |
-| `reports/` | 实验一～实验八报告 | — |
+| 目录 / 文件 | 一句话职责 |
+|---|---|
+| `model/` | 实体与展示辅助方法 |
+| `dao/` | SQL、映射、事务与行锁 |
+| `servlet/` | 控制器：校验、编排、转发 |
+| `filter/` | 编码、登录、角色拦截 |
+| `util/` | 连接、摘要、参数工具 |
+| `WEB-INF/views/` | JSP 视图（不可直接访问） |
+| `assets/css/` | 全站样式 |
+| `sql/schema.sql` | 建表 + 约束 + 种子数据 |
+| `build.ps1` | 编译并打包 WAR |
+| `lib/` | Servlet API、JSTL、MySQL 驱动 |
+| `reports/` | 实验一～实验八报告 |
+
+**各模块功能说明**
+
+- **`model/`**：只放实体字段与展示用辅助方法（余位计算 `getRemaining()`、状态中文 `getStatusText()`、时间格式化），不依赖任何框架，方便 JSP 直接用 EL 取值。核心类：`User`、`Script`、`GameSession`、`Booking`、`Review`。
+- **`dao/`**：手写 JDBC，负责拼 `PreparedStatement`、映射 `ResultSet`、以及事务与行锁的起止边界；业务判断一律不放这里。核心类：`UserDao`、`ScriptDao`、`SessionDao`、`BookingDao`、`ReviewDao`、`StatsDao`。
+- **`servlet/`**：接收请求、校验参数、调用 DAO、把结果放进 request/session，最后 forward 到 JSP 或 redirect 回列表页（PRG）。共 16 个：前台 11 个（`Home`、`ScriptList`、`ScriptDetail`、`SessionList`、`Booking`、`MyBooking`、`MyBookingAction`、`Review`、`Login`、`Register`、`Logout`）+ 后台 5 个（`AdminHome`、`AdminScript`、`AdminSession`、`AdminBooking`、`AdminReview`）。
+- **`filter/`**：横切逻辑集中处。`EncodingFilter` 统一 UTF-8；`AuthFilter` 拦 `/my/*`、`/booking`、`/review` 做登录校验并记住回跳地址；`AdminFilter` 拦 `/admin/*` 做管理员鉴权。
+- **`util/`**：`DBUtil` 读 `db.properties` 管理连接；`Passwords` 做 SHA-256 与预约码生成；`WebUtil` 封装取参、转数字、forward、flash、登录跳转。
+- **`WEB-INF/views/`**：21 个 JSP，放在 `WEB-INF` 下无法被浏览器直接请求，只能由 Servlet forward；统一由 `common/header.jsp`、`common/footer.jsp` 提供导航与页脚。
+- **`assets/css/style.css`**：单文件样式，深紫 + 金色主题，含卡片、场次条、表格、表单、状态徽章、flash 提示等组件。
+- **`sql/schema.sql`**：`DROP/CREATE DATABASE` + 5 张表 + 6 个外键 + 9 个唯一约束/索引 + 种子数据，可直接在 MySQL 8 执行。
+- **`build.ps1`**：清理 → `javac --release 8 -encoding UTF-8` 编译 → 复制 JSP/CSS/依赖 → `jar` 打包为 `dist/jubensha.war`。
+- **`lib/`**：把 Servlet API、JSTL、MySQL 驱动随仓库提供，保证离线可编译、可部署。
+- **`reports/`**：课程实验一至实验八的 docx 报告。
 
 ## 构建
 
@@ -159,6 +173,24 @@ Tomcat 会自动解压并部署；日志中出现 `Deployment of web application
 - 自包含构建：`build.ps1` 无需外部 Tomcat 或 Maven/Gradle
 - 纯 JavaEE8：全部 `javax.servlet.*`，零 `jakarta.*` 污染
 
+## 界面截图
+
+| 首页 | 剧本库 |
+|---|---|
+| ![首页](docs/screenshots/home.png) | ![剧本库](docs/screenshots/scripts.png) |
+
+| 剧本详情 | 场次预约 |
+|---|---|
+| ![剧本详情](docs/screenshots/script_detail.png) | ![场次](docs/screenshots/sessions.png) |
+
+| 预约下单 | 我的预约（支付 / 取消） |
+|---|---|
+| ![预约表单](docs/screenshots/booking_form.jpg) | ![我的预约](docs/screenshots/my_bookings.jpg) |
+
+| 后台经营看板 | 后台预约管理 |
+|---|---|
+| ![后台看板](docs/screenshots/admin_dashboard.jpg) | ![后台预约](docs/screenshots/admin_bookings.jpg) |
+
 ## 项目文档
 
 | 文档 | 说明 |
@@ -166,6 +198,7 @@ Tomcat 会自动解压并部署；日志中出现 `Deployment of web application
 | [需求文档](docs/需求文档.md) | 角色、功能需求（F-01～F-26）、非功能需求、业务流程与 12 条验收用例 |
 | [架构与数据库设计](docs/架构与数据库设计.md) | MVC 分层与组件职责、Servlet/DAO 清单、ER 关系、5 张表结构、并发占座与状态机实现 |
 | [AI_LOG](AI_LOG.md) | AI 协作开发记录：关键 Prompt、人工修正、12 条真实踩坑与解决、结论 |
+| [演示脚本](docs/demo_script.md) | 中期/期末演示流程（玩家下单→支付→结算→评价→后台），含常见提问速答 |
 | [reports](reports/) | 实验一～实验八 课程实验报告（docx） |
 
 ## 数据库设计摘要
