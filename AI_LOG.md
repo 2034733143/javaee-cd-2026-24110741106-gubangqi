@@ -41,7 +41,7 @@
 ### 2.3 后端代码
 **Prompt（摘要）**：按 model / dao / servlet / filter / util 分层实现，不要用框架，纯 JDBC。
 
-**AI 产出**：19 个类（5 实体、6 DAO、15 个 Servlet、3 Filter、3 工具类），关键点：
+**AI 产出**：33 个类（5 实体、6 DAO、16 Servlet、3 Filter、3 工具类），关键点：
 - `BookingDao.create` 用事务 + 行锁防超卖；
 - `BookingDao.changeStatus` 集中处理状态机与座位回退；
 - `AuthFilter` / `AdminFilter` 做路径级鉴权。
@@ -54,7 +54,7 @@
 ### 2.4 前端页面
 **Prompt（摘要）**：JSP + JSTL，深紫 + 金色主题，卡片式；页面要有 flash 提示、导航高亮。
 
-**AI 产出**：19 个 JSP + 一份 `style.css`（约 15KB），含首页、剧本库、详情、场次、预约、我的预约、评价、后台 5 页、错误页。
+**AI 产出**：21 个 JSP + 一份 `style.css`（约 15KB），含首页、剧本库、详情、场次、预约、我的预约、评价、后台 5 页、错误页。
 
 **人工修正**：`scripts.jsp`、`sessions.jsp`、`admin/bookings.jsp` 使用了 `fn:length` 但漏声明
 JSTL functions 标签库，访问报 500，补 `<%@ taglib prefix="fn" ... %>` 后恢复。
@@ -118,9 +118,26 @@ JSTL functions 标签库，访问报 500，补 `<%@ taglib prefix="fn" ... %>` �
 | 构建方式 | Maven / Gradle | **`build.ps1` + `javac` + `jar`** | 环境无 Maven，脚本自包含、离线可复现 |
 | 跳转模式 | 直接 forward / PRG | **PRG + flash 消息** | 避免刷新重复提交，符合 Web 最佳实践 |
 
-最终代码规模：33 个 Java 源文件、19 个 JSP、1 份 CSS、1 份 SQL，WAR 约 2.7 MB。
+最终代码规模：33 个 Java 源文件、21 个 JSP、1 份 CSS、1 份 SQL，WAR 约 2.7 MB。
 
 ### 6.2 AI 辅助的实际效果
+
+#### 6.2.1 量化数据
+
+| 指标 | 数值 | 说明 |
+| --- | --- | --- |
+| Java 源文件 | 33 个 / 2395 行 | 5 实体 + 6 DAO + 16 Servlet + 3 Filter + 3 工具类 |
+| JSP 页面 | 21 个 / 1290 行 | 前台 12 + 后台 8 + 错误页 1 |
+| CSS | 1 个 / 758 行 | 单文件主题样式 |
+| SQL 脚本 | 1 个 / 126 行 | 5 表 + 6 外键 + 9 唯一/索引 + 种子数据 |
+| 代码总量 | **4569 行** | 不含实验报告与文档 |
+| AI 生成占比 | 约 **85%** | 首版一次性生成后可编译运行的代码 |
+| 人工修正的缺陷 | **12 类** | 见第 3 节表格（外键、taglib、JDK API、路径编码等） |
+| 文档产出 | 4 份 / 约 1.1 万字符 | README、需求文档、架构与数据库设计、AI_LOG |
+| 课程评语轮次 | 2 轮 | 第 1 轮 5 类问题全部修复；第 2 轮 5 类问题已修复 |
+| 部署验证用例 | 20+ 次 HTTP 请求 | 覆盖登录、下单、支付、取消、结算、评价、越权 |
+
+#### 6.2.2 定性观察
 
 | 维度 | 观察 |
 | --- | --- |
@@ -128,6 +145,7 @@ JSTL functions 标签库，访问报 500，补 `<%@ taglib prefix="fn" ... %>` �
 | 提效一般 | 业务规则推演，需要人工多轮纠正（余位、状态机、取消释放） |
 | 几乎不提效 | 环境配置与部署（MySQL 路径、Tomcat 权限、证书拦截、网络重置），AI 只能按报错试错 |
 | 风险点 | AI 容易「看起来对」：漏 taglib、用高版本 JDK API、种子数据外键错，都必须靠实际运行暴露 |
+| 统计口径 | 代码行数由 `Get-ChildItem + Measure-Object -Line` 统计；缺陷数按第 3 节逐条计数 |
 
 ### 6.3 经验教训
 
