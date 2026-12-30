@@ -84,6 +84,7 @@ CREATE TABLE reviews (
   visible    TINYINT      NOT NULL DEFAULT 1,
   created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_script (script_id),
+  UNIQUE KEY uk_reviews_user_script (user_id, script_id) COMMENT '防刷分：每人每剧本仅一次评价',
   CONSTRAINT fk_rev_booking FOREIGN KEY (booking_id) REFERENCES bookings(id),
   CONSTRAINT fk_rev_script FOREIGN KEY (script_id) REFERENCES scripts(id),
   CONSTRAINT fk_rev_user FOREIGN KEY (user_id) REFERENCES users(id)

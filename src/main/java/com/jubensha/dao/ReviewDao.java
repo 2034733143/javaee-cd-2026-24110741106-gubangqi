@@ -34,6 +34,31 @@ public class ReviewDao {
         return list.isEmpty() ? null : list.get(0);
     }
 
+    /** 防刷：同一用户对同一剧本是否已评价过（含被隐藏的评价）。 */
+    public boolean existsByUserAndScript(int userId, int scriptId) throws SQLException {
+        String sql = "SELECT 1 FROM reviews WHERE user_id = ? AND script_id = ? LIMIT 1";
+        try (Connection conn = DBUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setInt(2, scriptId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    /** 评分样本数，供前端提示「评价样本不足」时使用。 */
+    public int countVisibleByScript(int scriptId) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM reviews WHERE script_id = ? AND visible = 1";
+        try (Connection conn = DBUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, scriptId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
     public int insert(Review review) throws SQLException {
         String sql = "INSERT INTO reviews (booking_id, script_id, user_id, rating, content, visible) VALUES (?,?,?,?,?,1)";
         try (Connection conn = DBUtil.getConnection();

@@ -9,10 +9,23 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** 剧本数据访问。 */
 public class ScriptDao {
+
+    /** 详情页是最高频的读接口，用 64 条容量的 LRU 缓存挡住重复查询。 */
+    private static final int CACHE_MAX = 64;
+    private static final Map<Integer, Script> CACHE = Collections.synchronizedMap(
+            new LinkedHashMap<Integer, Script>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<Integer, Script> eldest) {
+                    return size() > CACHE_MAX;
+                }
+            });
 
     private static final String BASE_SELECT =
             "SELECT s.*, " +
@@ -83,12 +96,21 @@ public class ScriptDao {
     }
 
     public Script findById(int id) throws SQLException {
+        Script cached = CACHE.get(id);
+        if (cached != null) {
+            return cached;
+        }
         String sql = BASE_SELECT + "WHERE s.id = ?";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? map(rs) : null;
+                if (!rs.next()) {
+                    return null;
+                }
+                Script script = map(rs);
+                CACHE.put(id, script);
+                return script;
             }
         }
     }
@@ -111,6 +133,7 @@ public class ScriptDao {
             ps.setString(11, s.getDescription());
             ps.setInt(12, s.isStatus() ? 1 : 0);
             ps.executeUpdate();
+            CACHE.clear();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 return keys.next() ? keys.getInt(1) : 0;
             }
@@ -136,6 +159,7 @@ public class ScriptDao {
             ps.setInt(12, s.isStatus() ? 1 : 0);
             ps.setInt(13, s.getId());
             ps.executeUpdate();
+            CACHE.remove(s.getId());
         }
     }
 
@@ -145,6 +169,7 @@ public class ScriptDao {
             ps.setInt(1, status);
             ps.setInt(2, id);
             ps.executeUpdate();
+            CACHE.remove(id);
         }
     }
 

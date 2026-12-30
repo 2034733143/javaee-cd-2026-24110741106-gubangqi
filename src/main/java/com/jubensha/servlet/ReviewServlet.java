@@ -75,6 +75,10 @@ public class ReviewServlet extends HttpServlet {
             if (reviewDao.findByBooking(bookingId) != null) {
                 throw new IllegalStateException("该预约已经评价过啦");
             }
+            GameSession session = sessionDao.findById(booking.getSessionId());
+            if (reviewDao.existsByUserAndScript(user.getId(), session.getScriptId())) {
+                throw new IllegalStateException("为防止刷分，同一个剧本每人只能评价一次");
+            }
             if (rating < 1 || rating > 5) {
                 throw new IllegalArgumentException("请选择 1-5 星评分");
             }
@@ -84,7 +88,6 @@ public class ReviewServlet extends HttpServlet {
             if (content.length() > 500) {
                 throw new IllegalArgumentException("评价内容不能超过 500 字");
             }
-            GameSession session = sessionDao.findById(booking.getSessionId());
             Review review = new Review();
             review.setBookingId(bookingId);
             review.setScriptId(session.getScriptId());
