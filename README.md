@@ -4,15 +4,27 @@
 
 ![系统首页](docs/screenshot_home.png)
 
+## 一句话速览（先看这里）
+
+- **model/**（5 类）：实体与展示辅助方法，`getRemaining()` 算余位、`getStatusText()` 转中文
+- **dao/**（6 类）：手写 JDBC，SQL、事务、行锁，`BookingDao.create()` 里 `FOR UPDATE` 防超卖
+- **servlet/**（16 个）：控制器，校验参数、编排流程、forward 或 302
+- **filter/**（3 个）：`EncodingFilter` 全站 UTF-8、`AuthFilter` 登录、`AdminFilter` 管理员
+- **util/**（3 类）：`DBUtil` 连接、`Passwords` SHA-256 与预约码、`WebUtil` 取参与跳转
+- **WEB-INF/views/**（21 个 JSP）：视图，放 `WEB-INF` 下不可直接访问
+- **sql/schema.sql**：5 表 + 6 外键 + 10 个唯一/普通索引 + 种子数据
+- **build.ps1**：一条命令编译并打出 `dist/jubensha.war`
+
 ## 技术栈
 
-| 项 | 版本 |
-|---|---|
-| JavaEE | 8（`javax.*`，**不用 `jakarta.*`**） |
-| Tomcat | 9.0.x（**不用 10/11**） |
-| JDK | 11 / 8+ |
-| MySQL | 8.0 |
-| 构建 | PowerShell + `javac`（自包含，无需 Maven/Gradle） |
+| 项 | 版本 | 说明 |
+|---|---|---|
+| JavaEE | 8（`javax.*`） | **不用 `jakarta.*`** |
+| Tomcat | 9.0.x | **不用 10/11**，10 起包名改为 `jakarta.*` |
+| JDK | 11 / 8+ | 编译用 `javac --release 8`，保证低版本可跑 |
+| MySQL | 8.0 | InnoDB，事务与行锁是防超卖的基础 |
+| 构建 | PowerShell + `javac` | `build.ps1` 负责：清空 `build/`→ 编译 33 个 Java 文件 → 复制 JSP/CSS/依赖 → `jar` 打出 `dist/jubensha.war`；适合无 Maven 的教学环境，一条命令可复现 |
+| 依赖 | `lib/` 自包含 | Servlet API / JSTL / MySQL 驱动随仓库提供，离线可编译 |
 
 ## 默认账号
 
@@ -46,6 +58,16 @@ jubensha/
 └── .gitignore
 ```
 
+### 关键配置文件
+
+- **`src/main/resources/db.properties`**：数据库连接四要素。`jdbc.url` 默认
+  `jdbc:mysql://127.0.0.1:3306/jubensha?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true`，
+  `jdbc.username` / `jdbc.password` 为应用账号（默认 `jubensha / jubensha123`）。
+  `DBUtil` 支持用 JVM 参数 `-Djubensha.config=/绝对路径/external.properties` 覆盖，便于同一 WAR 部署到不同环境而无需重新打包。
+- **`src/main/webapp/WEB-INF/web.xml`**：Servlet 4.0 描述文件。配置 `welcome-file` 为 `home`、
+  Session 超时 60 分钟、`<error-page>` 把 404 指向 `404.jsp`、500 指向 `500.jsp`；
+  其余 Servlet / Filter 均用 `@WebServlet`、`@WebFilter` 注解注册，`web.xml` 只保留容器级配置。
+
 ### 模块职责
 
 | 目录 / 文件 | 一句话职责 |
@@ -71,7 +93,7 @@ jubensha/
 - **`util/`**：`DBUtil` 读 `db.properties` 管理连接；`Passwords` 做 SHA-256 与预约码生成；`WebUtil` 封装取参、转数字、forward、flash、登录跳转。
 - **`WEB-INF/views/`**：21 个 JSP，放在 `WEB-INF` 下无法被浏览器直接请求，只能由 Servlet forward；统一由 `common/header.jsp`、`common/footer.jsp` 提供导航与页脚。
 - **`assets/css/style.css`**：单文件样式，深紫 + 金色主题，含卡片、场次条、表格、表单、状态徽章、flash 提示等组件。
-- **`sql/schema.sql`**：`DROP/CREATE DATABASE` + 5 张表 + 6 个外键 + 9 个唯一约束/索引 + 种子数据，可直接在 MySQL 8 执行。
+- **`sql/schema.sql`**：`DROP/CREATE DATABASE` + 5 张表 + 6 个外键 + 10 个索引/唯一约束（含 `uk_reviews_user_script` 防刷分）+ 种子数据，可直接在 MySQL 8 执行。
 - **`build.ps1`**：清理 → `javac --release 8 -encoding UTF-8` 编译 → 复制 JSP/CSS/依赖 → `jar` 打包为 `dist/jubensha.war`。
 - **`lib/`**：把 Servlet API、JSTL、MySQL 驱动随仓库提供，保证离线可编译、可部署。
 - **`reports/`**：课程实验一至实验八的 docx 报告。
